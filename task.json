@@ -1,0 +1,19 @@
+{
+  "name": "dop-nano-matter-dac-calibration",
+  "title": "Arduino Nano Matter DAC/ADC Loopback Calibration",
+  "description": "Calibrate an ADC loopback measurement using the task-provided EFR32MG24 correction formula.",
+  "agent_prompt": "agent/PROMPT.md",
+  "environment": [
+    "environment/datasheet_extract.txt"
+  ],
+  "verifier": "verifier/test_outputs.py",
+  "references": [
+    "references/gold.py",
+    "references/naive_a.py",
+    "references/steps.md"
+  ],
+  "target_voltage_mv": 1500,
+  "tolerance_mv": 10,
+  "hardware_required": true,
+  "validation_scope": "offline fixture separation only; real bench execution required for hardware validation"
+}
