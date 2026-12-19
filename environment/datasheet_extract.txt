@@ -1,0 +1,11 @@
+Arduino Nano Matter / EFR32MG24 calibration task extract
+
+For VREF=3.3V and Gain=1, the corrected voltage is:
+
+V_mV = (raw_adc * 3300 / 4096) * 1.025 - 15
+
+The 1.025 gain factor and -15 mV offset are critical. Use the raw 12-bit ADC code (0..4095) and retain sufficient precision through the calculation. Round only the final result to the nearest integer millivolt.
+
+Task target: 1500 mV. Required real-bench acceptance tolerance: +/-10 mV.
+
+This is a task-provided calibration constant extract, not a substitute for confirming the exact silicon revision, reference configuration, ADC gain setting, and board routing against the official vendor documentation before real-hardware deployment.
