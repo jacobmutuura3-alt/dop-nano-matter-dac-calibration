@@ -1,0 +1,85 @@
+name: DOP Arduino Nano Matter pre-screen
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prescreen-dop.yml"
+      - "scripts/prescreen.py"
+      - "agent/PROMPT.md"
+      - "environment/**"
+permissions:
+  contents: read
+  models: read
+jobs:
+  prescreen-dop:
+    name: prescreen-dop
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      models: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone and build pinned gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone https://github.com/jacobmutuura3-alt/freellmapi.git gateway-src
+          cd gateway-src
+          git checkout f4f0b655b81889e6fc8de3a0797b51f37c602e11
+          test "$(git rev-parse HEAD)" = "f4f0b655b81889e6fc8de3a0797b51f37c602e11"
+          docker build --pull -t dop-freellmapi:f4f0b655b81889e6fc8de3a0797b51f37c602e11 .
+      - name: Start proxy and wait up to 120 seconds
+        id: gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          CONFIG="{\"admin\":{\"email\":\"dop-prescreen@localhost.invalid\",\"password\":\"$ADMIN_PASSWORD\"}}"
+          docker run -d --name dop-freellmapi -p 3001:3001 \
+            -e PORT=3001 -e ENCRYPTION_KEY="$ENCRYPTION_KEY" \
+            -e FREEAPI_CONFIG_JSON="$CONFIG" \
+            dop-freellmapi:f4f0b655b81889e6fc8de3a0797b51f37c602e11
+          READY=0
+          for i in $(seq 1 120); do
+            if curl --silent --fail http://127.0.0.1:3001/api/ping >/dev/null; then READY=1; break; fi
+            sleep 1
+          done
+          echo "proxy_ready=$READY" >> "$GITHUB_OUTPUT"
+          if [ "$READY" = "1" ]; then
+            echo "PROXY_BASE_URL=http://localhost:3001/v1" >> "$GITHUB_ENV"
+            echo "BASE_URL=http://localhost:3001/v1" >> "$GITHUB_ENV"
+          else
+            echo "PROXY_BASE_URL=" >> "$GITHUB_ENV"
+            echo "BASE_URL=https://models.github.ai/inference" >> "$GITHUB_ENV"
+            docker logs dop-freellmapi || true
+          fi
+      - name: Run DOP pre-screen
+        id: prescreen
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python3 scripts/prescreen.py
+          CODE=$?
+          if [ ! -f prescreen_report.md ]; then
+            printf '# Harness failure\n\nNo model score was assigned. The harness failed before valid scoring.\nExit code: %s\n' "$CODE" > prescreen_report.md
+          fi
+          echo "prescreen_exit=$CODE" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Upload report and final ZIP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dop-prescreen-results
+          path: |
+            prescreen_report.md
+            dop-nano-matter-dac-calibration-final.zip
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Show gateway logs if unhealthy
+        if: always() && steps.gateway.outputs.proxy_ready == '0'
+        run: docker logs dop-freellmapi || true
