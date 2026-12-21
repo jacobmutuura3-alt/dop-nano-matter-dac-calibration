@@ -1,0 +1,1 @@
+Baseline sweep note: use the task's supplied datasheet extract as the authoritative source for the calibration equation. No additional calibration constants are introduced in this baseline. The requested target is 1500 mV; this note does not claim a physical bench reading.
