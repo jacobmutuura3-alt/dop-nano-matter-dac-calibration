@@ -143,6 +143,12 @@ def main():
     return 0 if status=="TARGET_MET" else 2
 
 if __name__=="__main__":
-    try: raise SystemExit(main())
+    try:
+        raise SystemExit(main())
     except Exception as e:
-        print("PRESCREEN_HARNESS_ERROR: "+type(e).__name__+": "+str(e),file=sys.stderr); raise
+        detail=type(e).__name__+": "+str(e)
+        print("PRESCREEN_HARNESS_ERROR: "+detail,file=sys.stderr)
+        rows.append(dict(loop=0,attempt="—",model="catalogue unavailable",json="—",reward="—",category="ERROR",detail=detail))
+        report("No usable inference gateway; GitHub Models fallback is retired","BLOCKED_NO_INFERENCE",0,10,[],detail)
+        print((ROOT/"prescreen_report.md").read_text(encoding="utf-8"))
+        raise SystemExit(2)
